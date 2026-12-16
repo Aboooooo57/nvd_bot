@@ -77,6 +77,9 @@ _DEFAULTS: dict = {
     # dependencies is always reported, muted or not.
     'ignored_products': [],
     'allowed_user_ids': [],
+    # Send alerts and summaries to each allowlisted user's private chat as
+    # well as CHAT_ID. Turn off when CHAT_ID is a group they are all in.
+    'notify_allowed_users': True,
 }
 
 _config: dict = {}

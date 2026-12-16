@@ -1,5 +1,6 @@
 """Shared mutable state for the Telegram bot. All modules import from here."""
 from __future__ import annotations
+import contextvars
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
@@ -17,7 +18,23 @@ _gh: GithubClient = None
 _llm: LLMClient = None
 _git_store: GitAccountStore = None
 
-_executor = ThreadPoolExecutor(max_workers=4)
+# The chat the bot is answering right now. core.authorized() sets it at the
+# start of every handler (handlers run on telebot's worker threads), _executor
+# carries it into background tasks, and it stays None in scheduler threads,
+# where utils.send() broadcasts to every recipient instead.
+reply_chat: contextvars.ContextVar = contextvars.ContextVar('reply_chat', default=None)
+
+
+class _ReplyAwareExecutor(ThreadPoolExecutor):
+    """Runs each task in a copy of the submitter's context, so a slow task
+    started by a command (a scan, an LLM check) answers the chat that sent
+    the command rather than broadcasting."""
+
+    def submit(self, fn, /, *args, **kwargs):
+        return super().submit(contextvars.copy_context().run, fn, *args, **kwargs)
+
+
+_executor = _ReplyAwareExecutor(max_workers=4)
 
 # Set by main after init. Slot rather than import because main imports bot,
 # so bot importing main would be circular.

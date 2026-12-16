@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import telebot
-from telebot.types import BotCommand
+from telebot.types import BotCommand, CallbackQuery
 
 from nvd_bot import config
 from nvd_bot.bot import state
@@ -70,14 +70,27 @@ def init(registry, gh, llm, git_store=None) -> telebot.TeleBot:
 
 
 def authorized(msg) -> bool:
+    """Whether the sender may use the bot. Every handler calls this (or
+    is_owner) first, so it also records the chat to answer in."""
     uid = msg.from_user.id if msg.from_user else None
-    if not uid:
-        return False
-    if config.TELEGRAM_OWNER_ID and uid == config.TELEGRAM_OWNER_ID:
-        return True
-    return uid in config.get('allowed_user_ids', [])
+    ok = bool(uid) and (
+        bool(config.TELEGRAM_OWNER_ID and uid == config.TELEGRAM_OWNER_ID)
+        or uid in config.get('allowed_user_ids', [])
+    )
+    _remember_chat(msg, ok)
+    return ok
 
 
 def is_owner(msg) -> bool:
     uid = msg.from_user.id if msg.from_user else None
-    return bool(uid and config.TELEGRAM_OWNER_ID and uid == config.TELEGRAM_OWNER_ID)
+    ok = bool(uid and config.TELEGRAM_OWNER_ID and uid == config.TELEGRAM_OWNER_ID)
+    _remember_chat(msg, ok)
+    return ok
+
+
+def _remember_chat(msg, ok: bool):
+    """Point replies at the chat a Message or CallbackQuery came from. Cleared
+    when the sender is refused, so a worker thread never keeps a stale chat."""
+    chat_msg = msg.message if isinstance(msg, CallbackQuery) else msg
+    chat = getattr(chat_msg, 'chat', None)
+    state.reply_chat.set(chat.id if ok and chat else None)

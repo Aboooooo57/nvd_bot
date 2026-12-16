@@ -4,8 +4,8 @@ import html
 
 from telebot.types import CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 
-from nvd_bot import config
 from nvd_bot.bot import state
+from nvd_bot.bot.utils import current_chat
 
 
 def register():
@@ -30,9 +30,9 @@ def register():
             idx = int(parts[2])
             ok = state._git_store.remove_account(uid, idx)
             if ok:
-                state.bot.edit_message_text('✅ Account Disconnected.', config.CHAT_ID, mid, parse_mode='HTML')
+                state.bot.edit_message_text('✅ Account Disconnected.', current_chat(), mid, parse_mode='HTML')
             else:
-                state.bot.edit_message_text('❌ Account Not Found.', config.CHAT_ID, mid, parse_mode='HTML')
+                state.bot.edit_message_text('❌ Account Not Found.', current_chat(), mid, parse_mode='HTML')
 
         elif action == 'acc':
             acc_idx = int(parts[2])
@@ -40,7 +40,7 @@ def register():
             if acc:
                 state.bot.edit_message_text(
                     f'🔄 Fetching repos for <b>{html.escape(acc["username"])}</b>…',
-                    config.CHAT_ID, mid, parse_mode='HTML')
+                    current_chat(), mid, parse_mode='HTML')
             from nvd_bot.bot.handlers.git_browser import fetch_and_show_repos
             state._executor.submit(fetch_and_show_repos, uid, acc_idx, 1, mid)
 
@@ -54,7 +54,7 @@ def register():
             ctx = state._user_repo_cache.get(uid, {})
             repos = ctx.get('repos', [])
             if ridx >= len(repos):
-                state.bot.send_message(config.CHAT_ID,
+                state.bot.send_message(current_chat(),
                                        '❌ Repo not in cache. Use /myrepos to refresh.', parse_mode='HTML')
                 return
             from nvd_bot.bot.handlers.git_browser import send_repo_detail
@@ -65,7 +65,7 @@ def register():
             ctx = state._user_repo_cache.get(uid, {})
             repos = ctx.get('repos', [])
             if ridx >= len(repos):
-                state.bot.send_message(config.CHAT_ID, '❌ Repo not in cache.', parse_mode='HTML')
+                state.bot.send_message(current_chat(), '❌ Repo not in cache.', parse_mode='HTML')
                 return
             repo = repos[ridx]
             acc = state._git_store.get_account(uid, acc_idx)
@@ -80,7 +80,7 @@ def register():
             ctx = state._user_repo_cache.get(uid, {})
             repos = ctx.get('repos', [])
             if ridx >= len(repos):
-                state.bot.send_message(config.CHAT_ID,
+                state.bot.send_message(current_chat(),
                                        '❌ Repo not in cache. Use /myrepos to refresh.', parse_mode='HTML')
                 return
             repo = repos[ridx]
@@ -88,13 +88,13 @@ def register():
             owner, repo_name = (full_name.split('/', 1) if '/' in full_name else ('', full_name))
             acc = state._git_store.get_account(uid, acc_idx)
             if not acc:
-                state.bot.send_message(config.CHAT_ID, '❌ Account not found.', parse_mode='HTML')
+                state.bot.send_message(current_chat(), '❌ Account not found.', parse_mode='HTML')
                 return
             from nvd_bot.repos.git_providers import make_provider
             provider = make_provider(acc['type'], acc['base_url'])
             state.bot.edit_message_text(
                 f'🔄 Fetching issues for <b>{html.escape(full_name)}</b>…',
-                config.CHAT_ID, mid, parse_mode='HTML')
+                current_chat(), mid, parse_mode='HTML')
             from nvd_bot.bot.handlers.git_browser import fetch_and_show_issues
             state._executor.submit(fetch_and_show_issues, uid, provider,
                                    owner, repo_name, acc['token'], 1, mid)
@@ -110,7 +110,7 @@ def register():
             gh_page = int(parts[2])
             ctx = state._user_issue_ctx.get(uid)
             if not ctx:
-                state.bot.send_message(config.CHAT_ID,
+                state.bot.send_message(current_chat(),
                                        '❌ Issue context lost. Please use /issues again.', parse_mode='HTML')
                 return
             from nvd_bot.bot.handlers.git_browser import fetch_and_show_issues
@@ -121,7 +121,7 @@ def register():
             num = int(parts[2])
             ctx = state._user_issue_ctx.get(uid)
             if not ctx:
-                state.bot.send_message(config.CHAT_ID, '❌ Issue context lost.', parse_mode='HTML')
+                state.bot.send_message(current_chat(), '❌ Issue context lost.', parse_mode='HTML')
                 return
             from nvd_bot.bot.handlers.git_browser import show_issue_detail
             state._executor.submit(show_issue_detail, uid, ctx['provider'],
@@ -130,7 +130,7 @@ def register():
         elif action == 'ib':
             ctx = state._user_issue_ctx.get(uid)
             if not ctx:
-                state.bot.send_message(config.CHAT_ID, '❌ Issue context lost.', parse_mode='HTML')
+                state.bot.send_message(current_chat(), '❌ Issue context lost.', parse_mode='HTML')
                 return
             from nvd_bot.bot.handlers.git_browser import fetch_and_show_issues
             state._executor.submit(fetch_and_show_issues, uid, ctx['provider'],
@@ -151,14 +151,14 @@ def _handle_cg(uid: int, mid: int, parts: list):
             InlineKeyboardButton('⚙️ GitLab Self-hosted', callback_data='gh:cg:gls'),
         )
         state.bot.edit_message_text('<b>Connect a Git Account</b>\n\nChoose a Provider:',
-                                    config.CHAT_ID, mid, reply_markup=kb, parse_mode='HTML')
+                                    current_chat(), mid, reply_markup=kb, parse_mode='HTML')
     elif choice == 'gh':
         state.bot.edit_message_text('<b>Connect GitHub</b>\n\n🔄 Starting…',
-                                    config.CHAT_ID, mid, parse_mode='HTML')
+                                    current_chat(), mid, parse_mode='HTML')
         state._executor.submit(start_connect_flow, uid, 'github', 'https://github.com')
     elif choice == 'gl':
         state.bot.edit_message_text('<b>Connect GitLab</b>\n\n🔄 Starting…',
-                                    config.CHAT_ID, mid, parse_mode='HTML')
+                                    current_chat(), mid, parse_mode='HTML')
         state._executor.submit(start_connect_flow, uid, 'gitlab', 'https://gitlab.com')
     elif choice in ('ghe', 'gls'):
         provider_type = 'github' if choice == 'ghe' else 'gitlab'
@@ -167,7 +167,7 @@ def _handle_cg(uid: int, mid: int, parts: list):
         state._awaiting_url[uid] = {'provider_type': provider_type}
         state.bot.edit_message_text(
             f'Enter Your Self-Hosted URL:\n<code>{html.escape(example)}</code>',
-            config.CHAT_ID, mid, parse_mode='HTML')
+            current_chat(), mid, parse_mode='HTML')
 
 
 def _authorized(call) -> bool:

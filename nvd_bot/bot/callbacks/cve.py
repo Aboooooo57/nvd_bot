@@ -4,8 +4,8 @@ import html
 
 from telebot.types import CallbackQuery
 
-from nvd_bot import config
 from nvd_bot.bot import state
+from nvd_bot.bot.utils import current_chat
 from nvd_bot.nvd import mutes
 
 _MAX_CALLBACK_DATA = 64  # Telegram's hard limit
@@ -116,7 +116,7 @@ def _replace(message_id: int, text: str, keyboard=None):
     """Rewrite the alert in place, so the action is visibly recorded rather
     than the message just losing its buttons."""
     try:
-        state.bot.edit_message_text(text, config.CHAT_ID, message_id,
+        state.bot.edit_message_text(text, current_chat(), message_id,
                                     parse_mode='HTML', reply_markup=keyboard)
     except Exception as e:
         print(f'[cve-cb] edit failed: {e}')

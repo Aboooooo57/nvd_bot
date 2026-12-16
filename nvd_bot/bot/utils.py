@@ -7,30 +7,65 @@ from nvd_bot.bot import state
 _GIT_ICONS = {'github': '🐙', 'gitlab': '🦊'}
 
 
-def send(text: str, reply_markup=None, chat_id: str | None = None,
-         disable_web_page_preview: bool = False):
-    """Send a Telegram HTML message to the configured chat. Returns the sent
-    Message (so callers can capture message_id), or None on failure."""
+def recipients() -> list:
+    """Everyone who gets broadcasts: CHAT_ID, then each allowlisted user
+    (unless notify_allowed_users is off, e.g. when CHAT_ID is a group they
+    are all in), without repeats."""
     from nvd_bot import config
-    cid = chat_id or config.CHAT_ID
-    try:
-        return state.bot.send_message(
-            cid, text, parse_mode='HTML', reply_markup=reply_markup,
-            disable_web_page_preview=disable_web_page_preview,
-        )
-    except Exception as e:
-        print(f'[bot] send error: {e}')
-        return None
+    candidates = [config.CHAT_ID]
+    if config.get('notify_allowed_users', True):
+        candidates += config.get('allowed_user_ids', [])
+    out, seen = [], set()
+    for cid in candidates:
+        if cid and str(cid) not in seen:
+            seen.add(str(cid))
+            out.append(cid)
+    return out
+
+
+def current_chat():
+    """The chat to answer or edit in: the one that sent the command or
+    pressed the button being handled, else CHAT_ID."""
+    from nvd_bot import config
+    return state.reply_chat.get() or config.CHAT_ID
+
+
+def send(text: str, reply_markup=None, chat_id: str | None = None,
+         disable_web_page_preview: bool = False, broadcast: bool = False):
+    """Send a Telegram HTML message.
+
+    Goes to chat_id if given; else, while handling a command or button press,
+    to the chat it came from; else (scheduled jobs, or broadcast=True) to
+    every recipient. Returns the Message sent to CHAT_ID, or the first one
+    that got through (so callers can capture message_id), or None."""
+    from nvd_bot import config
+    if chat_id:
+        targets = [chat_id]
+    elif state.reply_chat.get() and not broadcast:
+        targets = [state.reply_chat.get()]
+    else:
+        targets = recipients()
+
+    sent = {}
+    for cid in targets:
+        try:
+            sent[str(cid)] = state.bot.send_message(
+                cid, text, parse_mode='HTML', reply_markup=reply_markup,
+                disable_web_page_preview=disable_web_page_preview,
+            )
+        except Exception as e:
+            # A user who never pressed Start in the bot can't be messaged.
+            print(f'[bot] send error to {cid}: {e}')
+    return sent.get(str(config.CHAT_ID)) or next(iter(sent.values()), None)
 
 
 def edit_or_send(text: str, reply_markup, edit_msg_id,
                  disable_web_page_preview: bool = False):
     """Edit an existing message in place, or send a new one if no message id given."""
-    from nvd_bot import config
     if edit_msg_id:
         try:
             state.bot.edit_message_text(
-                text, config.CHAT_ID, edit_msg_id,
+                text, current_chat(), edit_msg_id,
                 parse_mode='HTML', reply_markup=reply_markup,
                 disable_web_page_preview=disable_web_page_preview,
             )

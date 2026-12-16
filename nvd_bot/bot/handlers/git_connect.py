@@ -6,7 +6,7 @@ from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, Message
 
 from nvd_bot import config
 from nvd_bot.bot import state
-from nvd_bot.bot.utils import send, _GIT_ICONS
+from nvd_bot.bot.utils import send, current_chat, _GIT_ICONS
 
 
 def register():
@@ -76,7 +76,7 @@ def register():
                 InlineKeyboardButton('⚙️ GitHub Enterprise', callback_data='gh:cg:ghe'),
                 InlineKeyboardButton('⚙️ GitLab Self-hosted', callback_data='gh:cg:gls'),
             )
-            state.bot.send_message(config.CHAT_ID, '<b>Connect a Git account</b>\n\nChoose a provider:',
+            state.bot.send_message(current_chat(), '<b>Connect a Git account</b>\n\nChoose a provider:',
                                    reply_markup=kb, parse_mode='HTML')
             return
         provider_type = parts[1].strip().lower()

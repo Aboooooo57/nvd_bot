@@ -237,7 +237,7 @@ def _evaluate_cve(cve_item: dict, registry: RepoRegistry, gh: GithubClient,
             from nvd_bot.bot.callbacks.cve import build_keyboard
             keyboard = build_keyboard(cve_id, sorted(affected or []))
         sent = tgbot.send(build_alert_message(cve_item, signals, urgent=urgent),
-                          reply_markup=keyboard)
+                          reply_markup=keyboard, broadcast=True)
         message_id = sent.message_id if sent else None
     if not force:
         _save_seen(cve_id)
@@ -327,7 +327,8 @@ def _handle_match(match, cve_item: dict, gh: GithubClient, signals: dict | None 
                 f'🔺 <b>Severity raised</b> for <code>{html.escape(cve_id)}</code> '
                 f'in <b>{html.escape(match.repo.name)}</b>: '
                 f'{html.escape(old_sev)} → {html.escape(severity)}\n'
-                f'<a href="{html.escape(existing["issue_url"])}">View Issue →</a>'
+                f'<a href="{html.escape(existing["issue_url"])}">View Issue →</a>',
+                broadcast=True,
             )
         else:
             print(f'[main] {cve_id} already reported in {match.repo.name} — skipping')
@@ -380,13 +381,15 @@ def _handle_match(match, cve_item: dict, gh: GithubClient, signals: dict | None 
             f'🔒 <b>Security issue created</b> in <b>{html.escape(match.repo.name)}</b>\n'
             f'CVE: <code>{html.escape(cve_id)}</code> | Severity: {html.escape(severity)}\n'
             f'Packages: <code>{html.escape(", ".join(match.matched_packages))}</code>\n'
-            f'<a href="{html.escape(issue_url)}">View Issue →</a>'
+            f'<a href="{html.escape(issue_url)}">View Issue →</a>',
+            broadcast=True,
         )
         print(f'[main] Issue created: {issue_url}')
     else:
         tgbot.send(
             f'⚠️ Could not create issue for <b>{html.escape(match.repo.name)}</b> '
-            f'/ {html.escape(cve_id)}'
+            f'/ {html.escape(cve_id)}',
+            broadcast=True,
         )
 
 
@@ -449,8 +452,10 @@ def send_summary(drain: bool = True) -> bool:
     if not alerts:
         return False
 
+    # Draining empties the shared digest, so everyone gets it; a peek answers
+    # only whoever asked.
     for chunk in build_daily_summary_message(alerts):
-        tgbot.send(chunk, disable_web_page_preview=True)
+        tgbot.send(chunk, disable_web_page_preview=True, broadcast=drain)
     return True
 
 
