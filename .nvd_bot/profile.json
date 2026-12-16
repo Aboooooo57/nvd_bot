@@ -17,8 +17,8 @@
       "packaging": ">=24.0"
     }
   },
-  "last_commit_sha": "74a69cd561ffe3aae9c45b9da678c7615fd828ab",
-  "last_scanned_at": "2026-11-06T10:38:26.272992+00:00",
+  "last_commit_sha": "8d2c8661f624df9bfd463c113a20862524c3f20c",
+  "last_scanned_at": "2026-12-16T14:54:53.904419+00:00",
   "enabled": true,
   "overrides": {}
 }
